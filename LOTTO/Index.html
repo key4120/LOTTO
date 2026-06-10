@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-white font-sans antialiased text-slate-900 pb-24 select-none">
+
+  <div id="main-app">
+    <div class="max-w-2xl mx-auto px-4 pt-2 flex justify-between items-center text-xs text-slate-400">
+      <div>⚙️ ระบบบริหารหน้าตักโพยหวย (Single Operator Mode)</div>
+    </div>
+
+    <div id="page-dashboard" class="max-w-2xl mx-auto p-4 hidden">
+      <header class="mb-3"><h1 class="text-xl font-black text-indigo-700">📊 แผงคุมเปรียบเทียบ 3 กลยุทธ์</h1></header>
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-100 mb-4">
+        <label class="block text-xs font-bold text-slate-500 mb-1.5">งวดวันที่ตรวจสอบความเสี่ยง</label>
+        <select id="drawDateSelectDashboard" onchange="calculateRisk()" class="date-dropdown block w-full rounded-xl bg-slate-50 p-3 font-bold text-slate-800"></select>
+      </div>
+      <div id="loading" class="hidden p-12 text-center text-sm text-slate-400 font-bold animate-pulse">⏳ กำลังประมวลผลกลยุทธ์คู่ขนาน...</div>
+      <div id="comparisonContainer" class="space-y-3.5 mb-4"></div>
+    </div>
+
+    <div id="page-input" class="max-w-2xl mx-auto p-4">
+      <header class="mb-4"><h1 class="text-xl font-black text-emerald-700">📝 ป้อนยอดโพยรับงาน</h1></header>
+      
+      <div class="bg-white p-4 rounded-2xl border border-slate-100 mb-4 space-y-3">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-500 mb-1">เลือกงวดประจำโพย</label>
+            <select id="drawDateSelectInput" onchange="loadInputHistory()" class="date-dropdown block w-full rounded-xl bg-slate-50 p-2.5 font-bold text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-indigo-600 mb-1">👤 คนส่งโพย (รายย่อย)</label>
+            <select id="sellerSelect" class="block w-full rounded-xl bg-indigo-50 p-2.5 font-black text-xs text-indigo-900 border border-indigo-100"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-100 mb-4">
+        <label class="block text-xs font-bold text-slate-500 uppercase mb-2">เลือกกลุ่มตัวเลข</label>
+        <div class="grid grid-cols-3 gap-2 mb-4">
+          <button onclick="setGroupMode('3ตัว')" id="btnGroup-3ตัว" class="group-btn py-3 rounded-xl font-black text-sm border bg-slate-50">หวย 3 ตัว</button>
+          <button onclick="setGroupMode('2ตัว')" id="btnGroup-2ตัว" class="group-btn py-3 rounded-xl font-black text-sm border bg-slate-50">หวย 2 ตัว</button>
+          <button onclick="setGroupMode('วิ่ง')" id="btnGroup-วิ่ง" class="group-btn py-3 rounded-xl font-black text-sm border bg-slate-50">เลขวิ่ง</button>
+        </div>
+        <div class="mb-4">
+          <label class="block text-xs font-bold text-slate-500 mb-1">ตัวเลขที่ซื้อ</label>
+          <input type="tel" id="lotteryNumber" inputmode="numeric" placeholder="ป้อนเลข" class="w-full bg-slate-50 border rounded-xl p-3.5 text-2xl font-black text-center focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div><label class="block text-xs font-bold text-slate-500 mb-1" id="lblAmount1">ยอดบน (ตรง)</label><input type="tel" id="amountField1" inputmode="numeric" placeholder="0" class="w-full bg-slate-50 border rounded-xl p-3 font-bold text-center"></div>
+          <div><label class="block text-xs font-bold text-slate-500 mb-1" id="lblAmount2">ยอดโต๊ด</label><input type="tel" id="amountField2" inputmode="numeric" placeholder="0" class="w-full bg-slate-50 border rounded-xl p-3 font-bold text-center"></div>
+        </div>
+        
+        <button onclick="submitDataBatch()" id="btnSubmit" class="w-full bg-emerald-600 active:bg-emerald-800 text-white font-black py-4 rounded-xl shadow-md transition-all disabled:opacity-50">➕ บันทึกข้อมูลเข้าโพย</button>
+      </div>
+      
+      <div class="bg-white rounded-2xl border overflow-hidden pb-32">
+        <div class="bg-slate-50 px-4 py-2 border-b font-bold text-xs text-slate-500" id="lblHistoryTitle">รายการรวมโพยล่าสุดในงวด</div>
+        <div class="divide-y divide-slate-100 max-h-96 overflow-y-auto" id="inputHistoryList"></div>
+      </div>
+    </div>
+
+    <div id="page-summary" class="max-w-2xl mx-auto p-4 hidden pb-32">
+      <header class="mb-4"><h1 class="text-xl font-black text-sky-700">💰 สรุปยอดเงินและใบเสร็จรายย่อย</h1></header>
+      
+      <div class="bg-amber-50 p-4 rounded-2xl border border-amber-200 mb-4 space-y-3">
+        <h3 class="font-black text-xs text-amber-800 uppercase tracking-wider">🏆 ระบบตรวจผลรางวัลและส่งบิลจ่ายเงินเข้า LINE</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">เลข 3 ตัวบน</label>
+            <input type="tel" id="drawTop3" placeholder="เช่น 927" inputmode="numeric" maxlength="3" class="w-full bg-white border border-amber-300 rounded-xl p-2.5 font-black text-center text-lg text-slate-800">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">เลข 2 ตัวล่าง</label>
+            <input type="tel" id="drawBottom2" placeholder="เช่น 56" inputmode="numeric" maxlength="2" class="w-full bg-white border border-amber-300 rounded-xl p-2.5 font-black text-center text-lg text-slate-800">
+          </div>
+        </div>
+        <button onclick="submitDrawResultsToCalculate()" id="btnCalculateDraw" class="w-full bg-amber-600 active:bg-amber-800 text-white font-black py-3 rounded-xl text-xs shadow-md transition-all">
+          🏁 สั่งตรวจรางวัลและดีดใบเคลียร์เงินเข้า LINE
+        </button>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-100 mb-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 mb-1.5">งวดวันที่ที่ต้องการตัดบัญชี</label>
+          <select id="drawDateSelectSummary" onchange="loadSellerSummaryReport()" class="date-dropdown block w-full rounded-xl bg-slate-50 p-3 font-bold text-slate-800"></select>
+        </div>
+        <div class="pt-1 flex gap-2">
+          <button onclick="toggleAllSummaryCheckboxes(true)" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-xl text-xs font-bold border border-slate-200">☑️ เลือกทุกคน</button>
+          <button onclick="toggleAllSummaryCheckboxes(false)" class="flex-1 bg-slate-100 text-slate-700 py-2 rounded-xl text-xs font-bold border border-slate-200">☐ ยกเลิกทุกคน</button>
+        </div>
+      </div>
+      
+      <div class="bg-white rounded-2xl border overflow-hidden shadow-sm mb-4">
+        <div class="bg-slate-50 px-4 py-3 border-b flex justify-between text-xs font-bold text-slate-500">
+          <span>เลือกส่ง LINE บิลดิบ</span>
+          <span>สรุปบัญชีการเงินส่วนตัว</span>
+        </div>
+        <div class="divide-y divide-slate-100" id="sellerSummaryList"></div>
+      </div>
+
+      <button onclick="sendBulkIndividualBillsToLine()" id="btnSendSummaryLine" class="w-full bg-emerald-600 active:bg-emerald-800 text-white font-black py-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 mb-3">
+        💬 ดีดบิลโพยดิบเข้า LINE (แยกบิลรายบุคคลตามที่ติ๊กเลือก)
+      </button>
+
+      <div class="bg-indigo-50 p-4 rounded-2xl border border-indigo-200 space-y-3">
+        <h3 class="font-black text-xs text-indigo-800 uppercase tracking-wider">📋 สรุปรวมทุกคน (ยอดดิบ ไม่หัก %)</h3>
+        <p class="text-[11px] text-indigo-600 leading-relaxed">รวมโพยทุกคน 3 คอลัมน์: เต็ม (ซื้อจริง) | เจ้า (ส่งเจ้า สีแดง) | เก็บ (เก็บเอง สีเขียว)</p>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">เลือกกลยุทธ์หน้าตัก</label>
+          <select id="consolidatedStratSelect" class="block w-full rounded-xl bg-white p-2.5 font-bold text-xs border border-indigo-200">
+            <option value="strat1">1. ตัดยอดนิ่งรายตัวเลข</option>
+            <option value="strat2">2. เฉลี่ยพูลผันแปร</option>
+            <option value="strat3">3. คัดส่งเลขดังกระจุก</option>
+          </select>
+        </div>
+        <button onclick="sendConsolidatedAllSellersToLine()" id="btnSendConsolidated" class="w-full bg-indigo-600 active:bg-indigo-800 text-white font-black py-4 rounded-xl shadow-md transition-all">
+          📋 ส่งสรุปรวมทุกคนเข้า LINE (ส่งเจ้า + เก็บเอง)
+        </button>
+      </div>
+    </div>
+
+    <div id="page-settings" class="max-w-2xl mx-auto p-4 hidden pb-32">
+      <header class="mb-4"><h1 class="text-xl font-black text-slate-800">⚙️ ตั้งค่าเรท / เปิดงวด</h1></header>
+      
+      <div class="bg-white p-4 rounded-2xl border mb-4 text-sm space-y-3">
+        <h3 class="font-black text-indigo-700">🛠️ ปรับเปลี่ยนงบหน้าตักและระบบวิเคราะห์</h3>
+        <div>
+          <label class="block font-bold text-slate-500 mb-1">งบพร้อมจ่ายสูงสุด</label>
+          <input type="number" id="cfgMaxLoss" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold">
+        </div>
+        <div class="space-y-2">
+          <div><label class="block font-bold mb-0.5 text-xs text-indigo-600">🔑 LINE Channel Access Token</label><input type="text" id="cfgLineAccessToken" class="w-full bg-slate-50 border p-2.5 rounded-xl text-[11px]"></div>
+          <div><label class="block font-bold mb-0.5 text-xs text-indigo-600">🆔 LINE Target ID</label><input type="text" id="cfgLineTargetId" class="w-full bg-slate-50 border p-2.5 rounded-xl text-[11px]"></div>
+          <button onclick="testLineConnection()" id="btnTestLine" class="w-full bg-amber-500 active:bg-amber-700 text-slate-900 font-black py-2 rounded-xl text-xs transition cursor-pointer shadow-sm">⚡ ทดสอบส่งข้อความ "ทดสอบ" เข้า LINE</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block font-bold text-slate-500 mb-1">เรท 3 บน</label><input type="number" id="cfg3Top" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold"></div>
+          <div><label class="block font-bold text-slate-500 mb-1">เรท 3 โต๊ด</label><input type="number" id="cfg3Tod" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block font-bold text-slate-500 mb-1">เรท 2 บน</label><input type="number" id="cfg2Top" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold"></div>
+          <div><label class="block font-bold text-slate-500 mb-1">เรท 2 ล่าง</label><input type="number" id="cfg2Bottom" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block font-bold text-indigo-600 mb-1">เรท วิ่งบน</label><input type="number" id="cfgWingTop" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold"></div>
+          <div><label class="block font-bold text-rose-600 mb-1">เรท วิ่งล่าง</label><input type="number" id="cfgWingBottom" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold"></div>
+        </div>
+        <button onclick="saveSystemSettings()" id="btnSaveConfig" class="w-full bg-indigo-600 text-white font-bold py-2.5 rounded-xl cursor-pointer">💾 บันทึกค่าคงที่ลงชีต</button>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border mb-4 text-sm space-y-3">
+        <h3 class="font-black text-rose-600">🚫 บริหารจัดการเลขอั้น & เลขจ่ายครึ่ง</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-500 mb-1">ประเภทหวย</label>
+            <select id="hotType" class="w-full bg-slate-50 border p-2 rounded-xl font-bold text-xs"><option value="3ตัวบน">3ตัวบน</option><option value="3ตัวโต๊ด">3ตัวโต๊ด</option><option value="2ตัวบน">2ตัวบน</option><option value="2ตัวล่าง">2ตัวล่าง</option><option value="วิ่งบน">วิ่งบน</option><option value="วิ่งล่าง">วิ่งล่าง</option></select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 mb-1">เงื่อนไขอั้น</label>
+            <select id="hotCondition" class="w-full bg-slate-50 border p-2 rounded-xl font-bold text-xs"><option value="ปิดรับ">🚫 ปิดรับ</option><option value="จ่ายครึ่ง">⚠️ จ่ายครึ่ง</option></select>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <input type="tel" id="hotNumber" placeholder="ตัวเลข" class="w-full bg-slate-50 border rounded-xl p-2 font-black text-center text-lg">
+          <button onclick="addHotNumberBtn()" class="bg-rose-600 text-white px-5 rounded-xl font-black text-xs cursor-pointer">➕ บันทึกอั้น</button>
+        </div>
+        <div class="divide-y divide-slate-100 max-h-36 overflow-y-auto pt-2" id="hotNumbersList"></div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border mb-4">
+        <h3 class="font-black text-sm text-slate-700 mb-2">➕ เปิดงวดใหม่</h3>
+        <div class="flex gap-2"><input type="date" id="newDrawDate" class="w-full bg-slate-50 border rounded-xl p-2.5 font-bold text-sm"><button onclick="addNewDate()" class="bg-slate-900 text-white px-4 rounded-xl font-bold text-xs cursor-pointer">เปิดงวด</button></div>
+      </div>
+      <div class="bg-white rounded-2xl border overflow-hidden"><div class="divide-y divide-slate-100" id="statusDateList"></div></div>
+    </div>
+
+    <div id="page-users" class="max-w-2xl mx-auto p-4 hidden pb-32">
+      <header class="mb-4"><h1 class="text-xl font-black text-slate-800">👥 บัญชีรายชื่อคนส่งโพย (รายย่อย)</h1></header>
+      <div class="bg-white p-4 rounded-2xl border mb-4 text-sm space-y-3">
+        <h3 class="font-black text-indigo-700">➕ เพิ่ม / แก้ไข รายชื่อและเปอร์เซ็นต์</h3>
+        <div>
+          <label class="block font-bold text-slate-500 mb-1">ชื่อ-นามสกุล หรือ ฉายา</label>
+          <input type="text" id="admUsername" placeholder="กรอกชื่อผู้ส่ง" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold">
+        </div>
+        <div>
+          <label class="block font-bold text-indigo-600 mb-1">💰 อัตราค่าคอมมิชชั่นเฉพาะตัว (%)</label>
+          <input type="number" id="admCommission" placeholder="ใส่ตัวเลข เช่น 20 หรือหากไม่มีคอมมิชชั่นให้ใส่ 0" class="w-full bg-slate-50 border p-2.5 rounded-xl font-bold">
+        </div>
+        <button onclick="adminSaveSeller()" class="w-full bg-slate-900 text-white font-bold py-3 rounded-xl cursor-pointer">💾 บันทึกสิทธิ์และค่าคอมมิชชั่นรายบุคคล</button>
+      </div>
+      <div class="bg-white rounded-2xl border overflow-hidden">
+        <div class="bg-slate-50 px-4 py-2 text-xs font-bold text-slate-500">รายชื่อคนส่งโพยและอัตราคอมมิชชั่นปัจจุบัน</div>
+        <div class="divide-y divide-slate-100" id="adminUserList"></div>
+      </div>
+    </div>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-2xl z-50">
+      <div class="max-w-2xl mx-auto grid grid-cols-5 h-16" id="navBarContainer">
+        <button onclick="switchPage('input')" id="nav-input" class="flex flex-col items-center justify-center text-slate-400 font-bold text-[10px]"><span class="text-md">📝</span> ป้อนยอด</button>
+        <button onclick="switchPage('summary')" id="nav-summary" class="flex flex-col items-center justify-center text-slate-400 font-bold text-[10px]"><span class="text-md">💰</span> สรุปยอด</button>
+        <button onclick="switchPage('dashboard')" id="nav-dashboard" class="flex flex-col items-center justify-center text-slate-400 font-bold text-[10px]"><span class="text-md">📊</span> ความเสี่ยง</button>
+        <button onclick="switchPage('settings')" id="nav-settings" class="flex flex-col items-center justify-center text-slate-400 font-bold text-[10px]"><span class="text-md">⚙️</span> ตั้งค่า</button>
+        <button onclick="switchPage('users')" id="nav-users" class="flex flex-col items-center justify-center text-slate-400 font-bold text-[10px]"><span class="text-md">👥</span> คนส่งโพย</button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Modal แจ้งเตือน/ยืนยัน (รองรับมือถือ แทน alert/confirm ของเบราว์เซอร์) -->
+  <div id="appModal" class="hidden fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-4">
+    <div id="appModalBackdrop" class="absolute inset-0 bg-black/50" onclick="closeAppModal()"></div>
+    <div class="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden">
+      <div id="appModalIcon" class="pt-5 text-center text-3xl">ℹ️</div>
+      <div id="appModalMessage" class="px-5 py-3 text-sm font-bold text-slate-800 text-center whitespace-pre-wrap leading-relaxed max-h-[50vh] overflow-y-auto"></div>
+      <div id="appModalButtons" class="flex border-t border-slate-100"></div>
+    </div>
+  </div>
+
+  <script>
+    function closeAppModal() {
+      var modal = document.getElementById("appModal");
+      if (modal) modal.classList.add("hidden");
+      document.body.style.overflow = "";
+    }
+
+    function showAppAlert(message) {
+      var modal = document.getElementById("appModal");
+      var msgEl = document.getElementById("appModalMessage");
+      var iconEl = document.getElementById("appModalIcon");
+      var btnContainer = document.getElementById("appModalButtons");
+      var text = String(message);
+      iconEl.textContent = text.indexOf("❌") >= 0 ? "❌" : (text.indexOf("สำเร็จ") >= 0 || text.indexOf("🚀") >= 0 || text.indexOf("✅") >= 0 ? "✅" : "ℹ️");
+      msgEl.textContent = text;
+      btnContainer.innerHTML = '<button type="button" onclick="closeAppModal()" class="w-full py-4 text-indigo-600 font-black text-base active:bg-slate-50">ตกลง</button>';
+      modal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+
+    function showAppConfirm(message, onConfirm, onCancel) {
+      var modal = document.getElementById("appModal");
+      var msgEl = document.getElementById("appModalMessage");
+      var iconEl = document.getElementById("appModalIcon");
+      var btnContainer = document.getElementById("appModalButtons");
+      iconEl.textContent = "⚠️";
+      msgEl.textContent = String(message);
+      btnContainer.innerHTML =
+        '<button type="button" id="appModalCancel" class="flex-1 py-4 text-slate-500 font-bold text-base border-r border-slate-100 active:bg-slate-50">ยกเลิก</button>' +
+        '<button type="button" id="appModalConfirm" class="flex-1 py-4 text-rose-600 font-black text-base active:bg-slate-50">ยืนยัน</button>';
+      modal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+      document.getElementById("appModalCancel").onclick = function() { closeAppModal(); if (onCancel) onCancel(); };
+      document.getElementById("appModalConfirm").onclick = function() { closeAppModal(); if (onConfirm) onConfirm(); };
+    }
+
+    window.onerror = function(message, source, lineno, colno, error) {
+      showAppAlert("⚠️ หน้าเว็บตรวจพบข้อผิดพลาด:\n" + message + "\nบรรทัดที่: " + lineno);
+      return false;
+    };
+
+    var currentGroup = "3ตัว"; var allDatesCache = []; var editingTxId = null; var lastRiskResultCache = null;
+    var currentSummarySellersCache = []; 
+
+    window.onload = function() { setGroupMode(currentGroup); switchPage('input'); refreshAllData(); };
+
+    function refreshAllData() { 
+      google.script.run
+        .withSuccessHandler(function(dates) { allDatesCache = dates; updateDropdowns(); loadSellersDropdown(); loadInputHistory(); renderStatusPage(); loadSettingsToForm(); loadHotNumbersList(); loadSellerSummaryReport(); loadAdminUserManagement(); })
+        .withFailureHandler(function(err) { showAppAlert("❌ ระบบโหลดข้อมูลเริ่มต้นพัง: " + err.message); })
+        .getDrawDates(); 
+    }
+
+    function updateDropdowns() {
+      document.querySelectorAll(".date-dropdown").forEach(select => {
+        var currentVal = select.value; select.innerHTML = "";
+        allDatesCache.forEach(d => { var opt = document.createElement("option"); opt.value = d.date; opt.innerHTML = d.date + (d.status === 'Closed' ? ' (❌ ปิด)' : ' (🟢 เปิด)'); select.appendChild(opt); });
+        if(currentVal) select.value = currentVal;
+      });
+    }
+
+    function loadSellersDropdown() {
+      google.script.run
+        .withSuccessHandler(function(sellers) {
+          var select = document.getElementById("sellerSelect"); var activeVal = select.value; select.innerHTML = "";
+          sellers.forEach(s => { var opt = document.createElement("option"); opt.value = s; opt.innerHTML = s; select.appendChild(opt); });
+          if(activeVal) select.value = activeVal;
+        })
+        .withFailureHandler(function(err) { console.log("Dropdown Error: " + err.message); })
+        .getSellerList();
+    }
+
+    function loadAdminUserManagement() { google.script.run.withSuccessHandler(renderSellerRows).getSellerListDetailed(); }
+    function adminSaveSeller() { var name = document.getElementById("admUsername").value.trim(); var commPercent = document.getElementById("admCommission").value.trim(); if(!name) { showAppAlert("กรุณากรอกชื่อด้วยครับ"); return; } if(commPercent === "") { commPercent = 0; } google.script.run.withSuccessHandler(function(res) { showAppAlert(res.msg); document.getElementById("admUsername").value = ""; document.getElementById("admCommission").value = ""; renderSellerRows(res.sellers); loadSellersDropdown(); loadSellerSummaryReport(); }).addUpdateSeller(name, commPercent); }
+    function deleteSeller(name) { showAppConfirm("🚨 ลบชื่อ '" + name + "' ออกจากระบบ?", function() { google.script.run.withSuccessHandler(function(updatedSellers) { renderSellerRows(updatedSellers); loadSellersDropdown(); loadSellerSummaryReport(); }).deleteSellerRow(name); }); }
+    
+    function renderSellerRows(sellers) {
+      var list = document.getElementById("adminUserList"); list.innerHTML = "";
+      sellers.forEach(s => { 
+        var row = document.createElement("div"); row.className = "p-3.5 flex justify-between items-center bg-white text-sm border-b"; 
+        row.innerHTML = `<div><div class="font-black text-slate-800">👤 ${s.name}</div><div class="text-xs text-indigo-600 font-bold mt-0.5">✂️ อัตราคอมมิชชั่น: ${s.commission}%</div></div><div class="flex gap-2"><button onclick="editSeller('${s.name}', ${s.commission})" class="bg-amber-50 text-amber-700 font-bold text-xs px-2.5 py-1.5 rounded-xl border border-amber-200 cursor-pointer">แก้ไข</button><button onclick="deleteSeller('${s.name}')" class="text-rose-600 font-bold text-xs underline cursor-pointer">ลบ</button></div>`; 
+        list.appendChild(row); 
+      });
+    }
+
+    function editSeller(name, commission) { document.getElementById("admUsername").value = name; document.getElementById("admCommission").value = commission; document.getElementById("admCommission").focus(); }
+    function loadHotNumbersList() { var date = document.getElementById("drawDateSelectInput").value; if(!date && allDatesCache.length > 0) date = allDatesCache[0].date; if(!date) return; google.script.run.withSuccessHandler(renderHotNumbersRows).getHotNumbersByDate(date); }
+    function addHotNumberBtn() { var date = document.getElementById("drawDateSelectInput").value; var type = document.getElementById("hotType").value; var cond = document.getElementById("hotCondition").value; var num = document.getElementById("hotNumber").value.trim(); if(!num) { showAppAlert("กรุณากรอกตัวเลขก่อนครับ"); return; } google.script.run.withSuccessHandler(function(res) { document.getElementById("hotNumber").value = ""; showAppAlert("บันทึกเลขอั้นสำเร็จ!"); renderHotNumbersRows(res); }).saveHotNumber(date, type, num, cond); }
+    function deleteHotNumber(rowIndex) { showAppConfirm("ลบเลขอั้นรายการนี้ใช่ไหม?", function() { var date = document.getElementById("drawDateSelectInput").value; google.script.run.withSuccessHandler(renderHotNumbersRows).deleteHotNumberRow(rowIndex, date); }); }
+    function renderHotNumbersRows(data) { var list = document.getElementById("hotNumbersList"); list.innerHTML = ""; if(!data || !Array.isArray(data) || data.length === 0) { list.innerHTML = '<p class="text-xs text-center text-slate-400 py-2">งวดนี้ยังไม่มีการตั้งเลขอั้น</p>'; return; } data.forEach(h => { var row = document.createElement("div"); row.className = "flex justify-between items-center py-1.5 text-xs text-slate-700"; var badge = h.condition === "ปิดรับ" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"; row.innerHTML = `<div><span class="font-bold text-slate-500">[${h.type}]</span> <span class="font-black text-slate-900 text-sm">${h.number}</span> ➡️ <span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${badge}">${h.condition}</span></div><button onclick="deleteHotNumber(${h.rowIndex})" class="text-rose-600 underline font-bold">ลบ</button>`; list.appendChild(row); }); }
+
+    function setGroupMode(mode) {
+      currentGroup = mode; document.querySelectorAll(".group-btn").forEach(b => b.className = "group-btn py-3 rounded-xl font-bold text-sm border border-slate-200 bg-slate-50 text-slate-700"); document.getElementById("btnGroup-" + mode).className = "group-btn py-3 rounded-xl font-black text-sm border border-indigo-600 bg-indigo-50 text-indigo-700";
+      var lbl1 = document.getElementById("lblAmount1"); var lbl2 = document.getElementById("lblAmount2");
+      if(mode === "3ตัว") { lbl1.innerHTML = "ยอดบน (ตรง)"; lbl2.innerHTML = "ยอดโต๊ด"; } else if(mode === "2ตัว") { lbl1.innerHTML = "ยอดบน"; lbl2.innerHTML = "ยอดล่าง"; } else if(mode === "วิ่ง") { lbl1.innerHTML = "วิ่งบน (จ่าย 3)"; lbl2.innerHTML = "วิ่งล่าง (จ่าย 4)"; } document.getElementById("lotteryNumber").focus();
+    }
+    
+    function submitDataBatch() {
+      var date = document.getElementById("drawDateSelectInput").value; var num = document.getElementById("lotteryNumber").value.trim(); var amt1 = document.getElementById("amountField1").value.trim(); var amt2 = document.getElementById("amountField2").value.trim();
+      var currentWorker = "ทั่วไป"; var sellerElement = document.getElementById("sellerSelect"); if (sellerElement) { currentWorker = (sellerElement.value || "ทั่วไป").trim(); }
+      if(!date) return; if(!num) { showAppAlert("กรุณากรอกตัวเลขหวยก่อนครับ"); return; } if(!amt1 && !amt2) { showAppAlert("กรุณาใส่ยอดเงินอย่างน้อย 1 ช่องครับ"); return; }
+      if(currentGroup === "3ตัว" && num.length !== 3) { showAppAlert("❌ เลขประเภท 3 ตัว ต้องกรอกให้ครบ 3 หลักครับ"); return; } if(currentGroup === "2ตัว" && num.length !== 2) { showAppAlert("❌ เลขประเภท 2 ตัว ต้องกรอกให้ครบ 2 หลักครับ"); return; } if(currentGroup === "วิ่ง" && num.length !== 1) { showAppAlert("❌ เลขวิ่ง ต้องกรอกตัวเลขเพียง 1 หลักครับ"); return; }
+      
+      var entries = [];
+      if(currentGroup === "3ตัว") { if(amt1 > 0) entries.push({ type: "3ตัวบน", amount: Number(amt1) }); if(amt2 > 0) entries.push({ type: "3ตัวโต๊ด", amount: Number(amt2) }); } 
+      else if(currentGroup === "2ตัว") { if(amt1 > 0) entries.push({ type: "2ตัวบน", amount: Number(amt1) }); if(amt2 > 0) entries.push({ type: "2ตัวล่าง", amount: Number(amt2) }); } 
+      else if(currentGroup === "วิ่ง") { if(amt1 > 0) entries.push({ type: "วิ่งบน", amount: Number(amt1) }); if(amt2 > 0) entries.push({ type: "วิ่งล่าง", amount: Number(amt2) }); }
+
+      var tempTxId = "TEMP_" + new Date().getTime(); var list = document.getElementById("inputHistoryList"); if (list.innerHTML.includes("ยังไม่มีข้อมูล")) { list.innerHTML = ""; }
+      
+      entries.forEach(item => {
+        var row = document.createElement("div"); row.id = tempTxId + "_" + item.type; row.className = "p-3 flex justify-between items-center bg-amber-50 text-sm border-b border-slate-100 opacity-70 animate-pulse";
+        row.innerHTML = `<div><div class="flex items-center gap-1.5"><span class="font-bold text-amber-600 text-xs">[${item.type}]</span><span class="font-black text-slate-800 text-base">${num}</span><span class="text-xs bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-md font-bold">👤 ${currentWorker}</span></div><div class="font-black text-slate-600 text-xs mt-0.5">${item.amount.toLocaleString('th-TH')} ฿</div></div><div class="text-[10px] text-amber-500 font-bold">⚡ กำลังบันทึกคลาวด์...</div>`;
+        list.insertBefore(row, list.firstChild);
+      });
+
+      document.getElementById("lotteryNumber").value = ""; document.getElementById("amountField1").value = ""; document.getElementById("amountField2").value = ""; document.getElementById("lotteryNumber").focus();
+      if(editingTxId) { google.script.run.withSuccessHandler(function() { editingTxId = null; executeActualSave(date, num, entries, tempTxId, currentWorker); }).deleteTransaction(editingTxId, date); var btn = document.getElementById("btnSubmit"); btn.className = "w-full bg-emerald-600 active:bg-emerald-800 text-white font-black py-4 rounded-xl shadow-md"; btn.innerHTML = "➕ บันทึกข้อมูลเข้าโพย"; } 
+      else { executeActualSave(date, num, entries, tempTxId, currentWorker); }
+    }
+
+    function executeActualSave(date, num, entries, tempTxId, finalUser) { google.script.run.withSuccessHandler(function(history) { renderInputHistory(history); loadSellerSummaryReport(); }).withFailureHandler(function(err) { showAppAlert("❌ บันทึกเลขล้มเหลว: " + err.message); }).saveBatchTransactions(date, num, entries, finalUser); }
+    function editItem(txId, type, number, amount, user) { editingTxId = txId; document.getElementById("lotteryNumber").value = number; document.getElementById("sellerSelect").value = user; if(type === "3ตัวบน" || type === "3ตัวโต๊ด") { setGroupMode("3ตัว"); if(type === "3ตัวบน") { document.getElementById("amountField1").value = amount; document.getElementById("amountField2").value = ""; } else { document.getElementById("amountField1").value = ""; document.getElementById("amountField2").value = amount; } } else if(type === "2ตัวบน" || type === "2ตัวล่าง") { setGroupMode("2ตัว"); if(type === "2ตัวบน") { document.getElementById("amountField1").value = amount; document.getElementById("amountField2").value = ""; } else { document.getElementById("amountField1").value = ""; document.getElementById("amountField2").value = amount; } } else if(type === "วิ่งบน" || type === "วิ่งล่าง") { setGroupMode("วิ่ง"); if(type === "วิ่งบน") { document.getElementById("amountField1").value = amount; document.getElementById("amountField2").value = ""; } else { document.getElementById("amountField1").value = ""; document.getElementById("amountField2").value = amount; } } var btn = document.getElementById("btnSubmit"); btn.className = "w-full bg-amber-50 text-slate-900 font-black py-4 rounded-xl shadow-md animate-pulse"; btn.innerHTML = "💾 บันทึกการแก้ไข (ลบตัวเก่าอัตโนมัติ)"; window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    function deleteItem(txId) { showAppConfirm("🚨 ลบรายการตัวเลขนี้ออก?", function() { var date = document.getElementById("drawDateSelectInput").value; google.script.run.withSuccessHandler(function(history) { renderInputHistory(history); loadSellerSummaryReport(); }).deleteTransaction(txId, date); }); }
+    function cancelEditMode() { editingTxId = null; var btn = document.getElementById("btnSubmit"); if(btn) { btn.className = "w-full bg-emerald-600 active:bg-emerald-800 text-white font-black py-4 rounded-xl shadow-md"; btn.innerHTML = "➕ บันทึกข้อมูลเข้าโพย"; } loadInputHistory(); }
+    function loadInputHistory() { var date = document.getElementById("drawDateSelectInput").value; if(!date) return; google.script.run.withSuccessHandler(renderInputHistory).getTransactionsByDate(date); }
+    function renderInputHistory(data) { var list = document.getElementById("inputHistoryList"); list.innerHTML = ""; if(data.length === 0) { list.innerHTML = '<p class="p-4 text-center text-sm text-slate-400">ยังไม่มีข้อมูลในงวดนี้</p>'; return; } data.forEach(item => { var row = document.createElement("div"); row.className = "p-3 flex justify-between items-center bg-white text-sm border-b"; row.innerHTML = `<div><div class="flex items-center gap-1.5"><span class="font-bold text-indigo-600 text-xs">[${item.type}]</span><span class="font-black text-slate-800 text-base">${item.number}</span> <span class="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md font-bold">👤 ${item.user}</span></div><div class="font-black text-slate-600 text-xs mt-0.5">${item.amount.toLocaleString('th-TH')} ฿</div></div><div class="flex gap-1.5"><button onclick="editItem('${item.txId}', '${item.type}', '${item.number}', ${item.amount}, '${item.user}')" class="bg-amber-50 text-amber-700 font-bold text-xs px-3 py-2 rounded-xl border border-amber-200">แก้</button><button onclick="deleteItem('${item.txId}')" class="bg-rose-50 text-rose-600 font-bold text-xs px-3 py-2 rounded-xl border border-rose-200">ลบ</button></div>`; list.appendChild(row); }); }
+
+    // ================= 💰 หน้าสรุปยอดและการควบคุม Checkbox รายคน =================
+    function loadSellerSummaryReport() {
+      var date = document.getElementById("drawDateSelectSummary").value; if(!date) return;
+      var list = document.getElementById("sellerSummaryList");
+      list.innerHTML = '<p class="p-6 text-center text-xs text-slate-400 animate-pulse">⏳ กำลังโหลดรายงาน...</p>';
+
+      google.script.run
+        .withSuccessHandler(function(reportData) {
+          currentSummarySellersCache = reportData; 
+          list.innerHTML = ""; 
+          if(reportData.length === 0) { list.innerHTML = '<p class="p-6 text-center text-sm text-slate-400">งวดนี้ยังไม่มีประวัติการส่งโพยจากรายย่อย</p>'; return; }
+          
+          reportData.forEach((row, index) => {
+            var el = document.createElement("div"); 
+            el.className = "p-4 bg-white border-b flex justify-between items-center";
+            el.innerHTML = `
+              <div class="flex items-center gap-3">
+                <input type="checkbox" id="chk-seller-${index}" checked class="w-5 h-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer">
+                <div>
+                  <div class="font-black text-md text-slate-800">👤 ${row.sellerName}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">หักส่วนลดคอมมิชชันแอป ${row.commPercent}%</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-lg inline-block">ยอดสุทธิ: ${row.netAmount.toLocaleString()} ฿</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">ยอดรวมซื้อ: ${row.totalAmount.toLocaleString()} ฿</div>
+              </div>
+            `;
+            list.appendChild(el);
+          });
+        })
+        .withFailureHandler(function(err) { console.log("Summary Report Error: " + err.message); })
+        .getSellerSummaryReport(date);
+    }
+
+    // สั่งดีดคิวบิลโพยดิบรายบุคคลแยกกล่องเข้ากลุ่ม LINE
+    function sendBulkIndividualBillsToLine() {
+      var date = document.getElementById("drawDateSelectSummary").value; if(!date) return;
+      var targetSellers = [];
+      currentSummarySellersCache.forEach((row, index) => {
+        var chk = document.getElementById(`chk-seller-${index}`);
+        if (chk && chk.checked) { targetSellers.push(row.sellerName); }
+      });
+      
+      if (targetSellers.length === 0) { showAppAlert("⚠️ โปรดเลือกติ๊กถูกหน้าชื่ออย่างน้อย 1 คน เพื่อส่งบิลครับ"); return; }
+      
+      showAppConfirm("📢 ยืนยันการส่งบิลรายละเอียดโพยดิบแยกเข้า LINE จำนวน ทั้งหมด " + targetSellers.length + " รายการ?", function() {
+        var btn = document.getElementById("btnSendSummaryLine");
+        btn.disabled = true; btn.innerHTML = "⏳ กำลังทยอยดีดบิลเข้า LINE ทีละคน...";
+        var completedCount = 0;
+        
+        targetSellers.forEach(function(name) {
+          google.script.run
+            .withSuccessHandler(function(serverMsg) {
+              completedCount++;
+              if (completedCount === targetSellers.length) {
+                btn.disabled = false; btn.innerHTML = "💬 ดีดบิลโพยดิบเข้า LINE (แยกบิลรายบุคคลตามที่ติ๊กเลือก)";
+                showAppAlert("🚀 เคลียร์คิวส่งเรียบร้อย! ระบบดีดโพยรวม " + completedCount + " บิลรายบุคคลเข้า LINE สำเร็จครบถ้วนครับ");
+                loadSellerSummaryReport();
+              }
+            })
+            .exportSingleSellerBillToLine(date, name); 
+        });
+      });
+    }
+
+    function sendConsolidatedAllSellersToLine() {
+      var date = document.getElementById("drawDateSelectSummary").value;
+      if (!date) return;
+      var stratKey = document.getElementById("consolidatedStratSelect").value;
+      showAppConfirm("📋 ส่งสรุปรวมโพยทุกคน (ยอดดิบ ไม่หัก %) เข้า LINE?", function() {
+        var btn = document.getElementById("btnSendConsolidated");
+        btn.disabled = true; btn.innerHTML = "⏳ กำลังคำนวณและส่งสรุปรวม...";
+        google.script.run
+          .withSuccessHandler(function(serverMsg) {
+            btn.disabled = false; btn.innerHTML = "📋 ส่งสรุปรวมทุกคนเข้า LINE (ส่งเจ้า + เก็บเอง)";
+            showAppAlert(serverMsg);
+          })
+          .withFailureHandler(function(err) {
+            btn.disabled = false; btn.innerHTML = "📋 ส่งสรุปรวมทุกคนเข้า LINE (ส่งเจ้า + เก็บเอง)";
+            showAppAlert("❌ ส่งสรุปรวมล้มเหลว: " + err.message);
+          })
+          .exportConsolidatedAllSellersToLine(date, stratKey);
+      });
+    }
+
+    // 🏁 ฟังก์ชันฝั่งตรวจผลรางวัลหวยและส่งใบเคลียร์เงินเข้ากลุ่ม LINE
+    function submitDrawResultsToCalculate() {
+      var date = document.getElementById("drawDateSelectSummary").value;
+      var top3 = document.getElementById("drawTop3").value.trim();
+      var bottom2 = document.getElementById("drawBottom2").value.trim();
+      
+      if(!date) return;
+      if(top3.length !== 3 || isNaN(top3)) { showAppAlert("❌ กรุณากรอกเลข 3 ตัวบนให้ครบ 3 หลักครับ"); return; }
+      if(bottom2.length !== 2 || isNaN(bottom2)) { showAppAlert("❌ กรุณากรอกเลข 2 ตัวล่างให้ครบ 2 หลักครับ"); return; }
+      
+      var btn = document.getElementById("btnCalculateDraw");
+      btn.disabled = true; btn.innerHTML = "⏳ ระบบกำลังตรวจโพยหวยและคิดเงินรายบุคคล...";
+      
+      google.script.run
+        .withSuccessHandler(function(serverMsg) {
+          btn.disabled = false; btn.innerHTML = "🏁 สั่งตรวจรางวัลและดีดใบเคลียร์เงินเข้า LINE";
+          showAppAlert(serverMsg);
+          document.getElementById("drawTop3").value = "";
+          document.getElementById("drawBottom2").value = "";
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false; btn.innerHTML = "🏁 สั่งตรวจรางวัลและดีดใบเคลียร์เงินเข้า LINE";
+          showAppAlert("❌ ระบบประมวลผลรางวัลขัดข้อง: " + err.message);
+        })
+        .processDrawResultsAndSendLine(date, top3, bottom2);
+    }
+
+    function toggleAllSummaryCheckboxes(status) {
+      currentSummarySellersCache.forEach((row, index) => {
+        var chk = document.getElementById(`chk-seller-${index}`); if(chk) chk.checked = status;
+      });
+    }
+
+    function loadSettingsToForm() { google.script.run.withSuccessHandler(function(cfg) { document.getElementById("cfgMaxLoss").value = cfg.maxLoss; document.getElementById("cfgLineAccessToken").value = cfg.lineAccessToken || ""; document.getElementById("cfgLineTargetId").value = cfg.lineTargetId || ""; document.getElementById("cfg3Top").value = cfg.payouts["3ตัวบน"] || 0; document.getElementById("cfg3Tod").value = cfg.payouts["3ตัวโต๊ด"] || 0; document.getElementById("cfg2Top").value = cfg.payouts["2ตัวบน"] || 0; document.getElementById("cfg2Bottom").value = cfg.payouts["2ตัวล่าง"] || 0; document.getElementById("cfgWingTop").value = cfg.payouts["วิ่งบน"] || 0; document.getElementById("cfgWingBottom").value = cfg.payouts["วิ่งล่าง"] || 0; }).getSystemSettings(); }
+    function saveSystemSettings() { google.script.run.withSuccessHandler(function(msg) { showAppAlert(msg); calculateRisk(); loadSellerSummaryReport(); }).updateSystemSettings(document.getElementById("cfgMaxLoss").value, document.getElementById("cfgLineAccessToken").value, document.getElementById("cfgLineTargetId").value, document.getElementById("cfg3Top").value, document.getElementById("cfg3Tod").value, document.getElementById("cfg2Top").value, document.getElementById("cfg2Bottom").value, document.getElementById("cfgWingTop").value, document.getElementById("cfgWingBottom").value); }
+
+    function switchPage(page) {
+      ['dashboard', 'input', 'summary', 'settings', 'users'].forEach(p => { var el = document.getElementById('page-' + p); if(el) el.classList.add('hidden'); var nav = document.getElementById('nav-' + p); if(nav) nav.className = "flex flex-col items-center justify-center text-slate-400 font-bold text-[10px]"; });
+      var currentEl = document.getElementById('page-' + page); if(currentEl) currentEl.classList.remove('hidden');
+      var currentNav = document.getElementById('nav-' + page); if(currentNav) currentNav.className = "flex flex-col items-center justify-center text-indigo-600 font-black text-[10px]";
+      if(page === 'dashboard') calculateRisk(); if(page === 'input') cancelEditMode(); if(page === 'summary') loadSellerSummaryReport(); if(page === 'settings') loadHotNumbersList(); if(page === 'users') loadAdminUserManagement();
+    }
+
+    function calculateRisk() {
+      var date = document.getElementById("drawDateSelectDashboard").value; if(!date) return;
+      var loader = document.getElementById("loading"); var container = document.getElementById("comparisonContainer"); loader.classList.remove("hidden"); container.innerHTML = "";
+      google.script.run
+        .withSuccessHandler(function(res) {
+          loader.classList.add("hidden"); if(!res.success) return; lastRiskResultCache = res;
+          ['strat1', 'strat2', 'strat3'].forEach(key => {
+            var s = res[key]; var card = document.createElement("div"); card.className = "bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-3"; var colorBadge = key === 'strat3' ? 'bg-amber-100 text-amber-800' : (key === 'strat2' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800');
+            card.innerHTML = `<div class="flex justify-between items-center"><span class="text-md font-black text-slate-800">${s.label}</span><span class="text-[11px] font-black px-2 py-0.5 rounded-md ${colorBadge}">ทุนเสี่ยง: ${res.maxLoss.toLocaleString()} ฿</span></div><div class="grid grid-cols-3 gap-2 text-center text-xs"><div class="bg-indigo-50 p-2 rounded-xl"><span class="text-slate-400 block text-[10px] mb-0.5">ขายได้สุทธิ</span><span class="font-black text-indigo-700">${s.revenue.toLocaleString('th-TH', {minimumFractionDigits:2})} ฿</span></div><div class="p-2 rounded-xl ${s.worst >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}"><span class="text-slate-400 block text-[10px] mb-0.5">แย่สุดหลังหักจ่าย</span><span class="font-black text-sm">${s.worst.toLocaleString('th-TH', {minimumFractionDigits:2})} ฿</span></div><div class="bg-slate-50 p-2 rounded-xl"><span class="text-slate-400 block text-[10px] mb-0.5">ยอดตัดส่งเจ้าใหญ่</span><span class="font-black text-slate-700">${s.totalSend.toLocaleString('th-TH', {minimumFractionDigits:2})} ฿</span></div></div><button onclick="triggerExport('${key}')" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs transition cursor-pointer">📤 ส่งเข้า LINE</button>`; container.appendChild(card);
+          });
+        })
+        .withFailureHandler(function(err) { loader.classList.add("hidden"); showAppAlert("❌ คำนวณวิเคราะห์พัง: " + err.message); })
+        .processLotteryRisk(date);
+    }
+
+    function triggerExport(stratKey) { if(!lastRiskResultCache) return; var targetStrat = lastRiskResultCache[stratKey]; var date = lastRiskResultCache.selectedDate; showAppConfirm("🧪 คุณต้องการส่งข้อมูลตัวเลขซื้อขายจริงของกลยุทธ์ '" + targetStrat.label + "' เข้า LINE ใช่ไหม?", function() { google.script.run.withSuccessHandler(function(serverMsg) { showAppAlert(serverMsg); calculateRisk(); }).executeExportStrategy(date, targetStrat.label, JSON.stringify(targetStrat.details)); }); }
+    function testLineConnection() { var token = document.getElementById("cfgLineAccessToken").value.trim(); var targetId = document.getElementById("cfgLineTargetId").value.trim(); if(!token || !targetId) { showAppAlert("❌ โปรดป้อนข้อมูลในช่อง Token และ Target ID ก่อนกดเทสครับ"); return; } var btn = document.getElementById("btnTestLine"); btn.disabled = true; btn.innerHTML = "⏳ กำลังยิงสัญญาณไป LINE Server..."; google.script.run.withSuccessHandler(function(serverMsg) { btn.disabled = false; btn.innerHTML = "⚡ ทดสอบส่งข้อความ \"ทดสอบ\" เข้า LINE"; showAppAlert(serverMsg); }).withFailureHandler(function(err) { btn.disabled = false; btn.innerHTML = "⚡ ทดสอบส่งข้อความ \"ทดสอบ\" เข้า LINE"; showAppAlert("❌ ระบบเกิดข้อผิดพลาดรุนแรง: " + err.message); }).sendLineTestMessage(token, targetId); }
+    document.addEventListener("DOMContentLoaded", function() { if(document.getElementById("drawDateSelectInput")) { document.getElementById("drawDateSelectInput").addEventListener("change", loadHotNumbersList); } });
+
+    function renderStatusPage() { var list = document.getElementById("statusDateList"); list.innerHTML = ""; allDatesCache.forEach(d => { var row = document.createElement("div"); row.className = "p-4 flex justify-between items-center bg-white text-sm"; var btn = d.status === 'Open' ? `<button onclick="closeDate('${d.date}')" class="bg-rose-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold">ปิดงวด</button>` : `<span class="text-xs font-bold text-slate-400 bg-slate-100 px-3 py-1.5 rounded-xl">ปิดแล้ว</span>`; row.innerHTML = `<div><span class="font-black">${d.date}</span></div><div>${btn}</div>`; list.appendChild(row); }); }
+    function addNewDate() { google.script.run.withSuccessHandler(function(res) { allDatesCache = res; updateDropdowns(); renderStatusPage(); showAppAlert("เปิดงวดสำเร็จ"); }).addNewDrawDate(document.getElementById("newDrawDate").value); }
+    function closeDate(dateStr) { showAppConfirm("ปิดงวด " + dateStr + "?", function() { google.script.run.withSuccessHandler(function(res) { allDatesCache = res; updateDropdowns(); renderStatusPage(); }).closeDrawDate(dateStr); }); }
+  </script>
+</body>
+</html>
